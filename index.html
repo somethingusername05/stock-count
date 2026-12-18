@@ -80,15 +80,24 @@ details.add[open] summary::before{content:"–"}
 /* Not-counted list: a small column that stays on the right while you scroll; a pop-up only on phones */
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:start}
 .main{display:flex;flex-direction:column;gap:18px;min-width:0;container:main/inline-size}
-.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--tile);border-radius:18px;padding-bottom:6px;font-size:12px}
-.side h2{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;margin:0;padding:7px 12px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--paper)}
-.side h2 .num{margin-left:auto;background:var(--blush);border:1.5px solid var(--outline);border-radius:999px;padding:0 7px;font-size:11px}
-.side h2 .num.zero{background:var(--tan)}
-.mcat{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:7px 12px 1px}
-.mitem{display:block;width:100%;text-align:left;background:none;border:0;box-shadow:none;border-radius:8px;padding:2px 12px;font-size:12.5px;font-weight:600;letter-spacing:.01em;line-height:1.35;text-transform:none;color:var(--fg)}
-.mitem:hover{background:var(--paper)}
-.mitem:active{transform:none;box-shadow:none}
-.mdone{padding:10px 12px;color:var(--muted);font-weight:600}
+.side{position:sticky;top:12px;max-height:calc(100vh - 96px);overflow:auto;background:var(--tile);border-radius:24px;padding-bottom:12px;scrollbar-width:thin}
+.shead{position:sticky;top:0;z-index:1;background:var(--paper);padding:12px 14px 14px}
+.shead .t{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:lowercase;color:var(--muted)}
+.shead .big{font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.shead .of{font-size:12px;font-weight:600;color:var(--muted);margin-left:4px}
+.prog{height:9px;margin-top:8px;border-radius:999px;background:var(--bg);border:1.5px solid var(--outline);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--tan);border-right:1.5px solid var(--outline);transition:width .35s ease}
+.prog i.full{background:var(--olive);border-right:0}
+.mgroup{padding:12px 12px 0}
+.mcat{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.mcat .ico{width:20px;height:20px}
+.mcat .n{margin-left:auto;min-width:20px;text-align:center;background:var(--blush);border:1.5px solid var(--outline);border-radius:999px;padding:0 6px;font-size:10.5px;letter-spacing:0;font-variant-numeric:tabular-nums}
+.mchips{display:flex;flex-wrap:wrap;gap:6px}
+.mitem{background:var(--input);color:var(--fg);border:1.5px solid var(--outline);border-radius:999px;box-shadow:0 2px 0 var(--outline);padding:3px 10px;font-size:12px;font-weight:600;letter-spacing:.01em;line-height:1.35;text-transform:none;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.mitem:hover{background:var(--blush)}
+.mitem:active{transform:translateY(1px);box-shadow:0 1px 0 var(--outline)}
+.mdone{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 14px 10px;text-align:center;color:var(--muted);font-weight:600;font-size:13px}
+.mdone .ok{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--tan);border:2px solid var(--outline);color:var(--fg);font-size:20px;font-weight:700}
 .row.flash{animation:flash 1.6s ease-out}
 @keyframes flash{0%,35%{background:var(--blush)}100%{background:transparent}}
 .mfab{display:none}
@@ -158,9 +167,6 @@ details.add[open] summary::before{content:"–"}
     <span class="confirm" id="sendBox"></span>
     <span class="spacer"></span>
     <button class="ghost" id="lastWeekBtn" type="button">Update last week</button>
-    <span class="confirm" id="newWeek">
-      <button class="ghost" id="newWeekBtn" type="button">Start new week</button>
-    </span>
   </div>
   <div class="msg" id="msg" role="status"></div>
 
@@ -182,7 +188,11 @@ details.add[open] summary::before{content:"–"}
   </details>
   </div>
   <aside class="side" id="missing" aria-label="Items not counted yet">
-    <h2>Not counted <span class="num" id="missN">0</span></h2>
+    <div class="shead">
+      <div class="t">still to count</div>
+      <div><span class="big" id="missN">0</span><span class="of">of <span id="missT">0</span> items</span></div>
+      <div class="prog" aria-hidden="true"><i id="missBar"></i></div>
+    </div>
     <div id="missList"></div>
   </aside>
   </div>
@@ -883,7 +893,10 @@ function load(){
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && Array.isArray(s.items)) {
-      s.items = s.items.filter(it => !REMOVED.includes(it.name));
+      const had = s.items.length;
+      s.items = s.items.filter(it => it && typeof it.name === "string" && typeof it.cat === "string" && TERMS[it.term] && !REMOVED.includes(it.name));
+      if (had && !s.items.length) return seedState();   // saved list was unreadable
+      if (s.sentDate) { delete s.sentDate; }   // old format from before the snapshot
       // Saved data from before the 15/11 count: update Last week, keep this week's entries.
       const SEED_KEY = SEED_DATE + "#" + SEED_VERSION;
       if (s.seedKey !== SEED_KEY && (!s.lastDate || String(s.lastDate).slice(0, 10) <= SEED_DATE)) {
@@ -967,7 +980,7 @@ function numInput(it, field, unit, label){
   if (isNum(it[field])) inp.value = it[field];
   inp.addEventListener("input", () => {
     const v = inp.value === "" ? null : Number(inp.value);
-    it[field] = isFinite(v) ? v : null; save(); refreshRow(it); refreshCount();
+    it[field] = isFinite(v) && v >= 0 ? v : null; save(); refreshRow(it); refreshCount();
   });
   lab.append(inp);
   if (unit) { const s = document.createElement("span"); s.textContent = unit; lab.append(s); }
@@ -1010,7 +1023,8 @@ function refreshRow(it){
   const e = rowEls[it.id]; if (!e) return;
   e.last.textContent = describe(it, it.last);
   const v = used(it);
-  e.u.textContent = v === null ? "" : `${fmt(v)} ${usedUnit(it)}`;
+  const one = {can:"can", bottle:"bottle", box:"box", bag:"bag", piece:"piece"}[it.term];
+  e.u.textContent = v === null ? "" : `${fmt(v)} ${Math.abs(v) === 1 && one ? one : usedUnit(it)}`;
   e.u.classList.toggle("neg", v !== null && v < 0);
 }
 function refreshCount(){
@@ -1022,18 +1036,30 @@ function refreshCount(){
 // ---------- not-counted panel ----------
 // Lists every item with nothing in "This week", by category. Tap one to jump to its row.
 function refreshMissing(){
-  const miss = state.items.filter(it => !counted(it));
+  const miss = state.items.filter(it => !counted(it)), all = state.items.length;
   $("missN").textContent = $("fabN").textContent = miss.length;
-  $("missN").classList.toggle("zero", !miss.length);
+  $("missT").textContent = all;
+  const pct = all ? (all - miss.length) / all * 100 : 0;
+  $("missBar").style.width = pct + "%"; $("missBar").classList.toggle("full", all > 0 && !miss.length);
   const box = $("missList"); box.innerHTML = "";
-  if (!miss.length) { const d = document.createElement("div"); d.className = "mdone"; d.textContent = "Everything is counted ✓"; box.append(d); return; }
+  if (!miss.length) {
+    const d = document.createElement("div"); d.className = "mdone";
+    d.innerHTML = '<span class="ok" aria-hidden="true">✓</span>Everything is counted'; box.append(d); return;
+  }
   for (const cat of categories()) {
     const items = miss.filter(i => i.cat === cat); if (!items.length) continue;
-    const h = document.createElement("div"); h.className = "mcat"; h.textContent = `${cat} · ${items.length}`; box.append(h);
+    const g = document.createElement("div"); g.className = "mgroup";
+    const h = document.createElement("div"); h.className = "mcat"; h.innerHTML = iconFor(cat);
+    const nm = document.createElement("span"); nm.textContent = cat;
+    const n = document.createElement("span"); n.className = "n"; n.textContent = items.length;
+    h.append(nm, n);
+    const chips = document.createElement("div"); chips.className = "mchips";
     for (const it of items) {
       const b = document.createElement("button"); b.type = "button"; b.className = "mitem"; b.textContent = it.name;
-      b.addEventListener("click", () => goToItem(it)); box.append(b);
+      b.setAttribute("aria-label", `Go to ${it.name}`);
+      b.addEventListener("click", () => goToItem(it)); chips.append(b);
     }
+    g.append(h, chips); box.append(g);
   }
 }
 function setMissingOpen(open){ $("missing").classList.toggle("open", open); $("missFab").setAttribute("aria-expanded", String(open)); }
@@ -1047,6 +1073,8 @@ function goToItem(it){
 }
 $("missFab").addEventListener("click", () => setMissingOpen(!$("missing").classList.contains("open")));
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") setMissingOpen(false); });
+// phones: tapping anywhere outside the pop-up closes it
+document.addEventListener("click", ev => { if ($("missing").classList.contains("open") && !ev.target.closest("#missing, #missFab")) setMissingOpen(false); });
 function askRemove(it, row, del){
   const c = document.createElement("span"); c.className = "confirm";
   const yes = document.createElement("button"); yes.className = "danger"; yes.type = "button"; yes.textContent = "Remove";
@@ -1078,32 +1106,6 @@ $("addForm").addEventListener("submit", ev => {
   if (idx === -1) state.items.push(it); else state.items.splice(idx + 1, 0, it);
   save(); render(); $("aName").value = ""; $("aPack").value = ""; setMsg(`Added ${name}.`);
 });
-
-// ---------- start new week ----------
-function newWeekButton(){
-  const box = $("newWeek"); box.innerHTML = "";
-  const b = document.createElement("button"); b.className = "ghost"; b.type = "button"; b.textContent = "Start new week";
-  b.addEventListener("click", askNewWeek); box.append(b);
-}
-function askNewWeek(){
-  const n = state.items.filter(counted).length;
-  const box = $("newWeek"); box.innerHTML = "";
-  const t = document.createElement("span"); t.textContent = n < state.items.length
-    ? `${state.items.length - n} items aren't counted. Start a new week anyway?` : "Move this count to Last week?";
-  const yes = document.createElement("button"); yes.className = "primary"; yes.type = "button"; yes.textContent = "Yes, new week";
-  const no = document.createElement("button"); no.className = "ghost"; no.type = "button"; no.textContent = "Cancel";
-  no.onclick = newWeekButton;
-  yes.onclick = () => {
-    for (const it of state.items) {
-      it.last = counted(it) ? {qty: it.qty, grams: packed(it) ? (it.grams ?? 0) : null} : null;
-      it.qty = it.grams = it.added = null;
-    }
-    state.lastDate = $("fDate").value; save(); render(); newWeekButton();
-    setMsg("New week started. Last week now shows the count you just finished.");
-  };
-  box.append(t, yes, no);
-}
-newWeekButton();
 
 // ---------- send to BV Stock_Count_Owner (Google Sheet) ----------
 const SHEET_URL = "https://script.google.com/macros/s/AKfycbw-2ov3DrADfaKZ6T_0B81GNmsyjl2pYbbBXy1C1pogMK41Gco-5E1fycpPKKEASELgiw/exec";
@@ -1155,13 +1157,16 @@ async function sendToSheet(){
     const res = await fetch(SHEET_URL, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"},
       body: JSON.stringify({date: $("fDate").value, rows})});
     const r = await res.json();
-    if (r.ok) { setMsg(`Sent. New tab "${r.tab}" is in BV Stock_Count_Owner.`); return true; }
-    else if (r.exists) setMsg(`Not sent: the tab "${r.tab}" already exists. Delete it in the Sheet first, or change the count date.`, true);
+    if (r.ok) { markSent(); setMsg(`Sent. New tab "${r.tab}" is in BV Stock_Count_Owner.`); return true; }
+    else if (r.exists) { markSent(); setMsg(`Not sent again: the tab "${r.tab}" is already in the Sheet. To replace it, delete it in the Sheet first, or change the count date.`, true); }
     else setMsg(`Not sent: ${r.error || "the Sheet gave an error."}`, true);
   } catch (e) { setMsg("Not sent. Check the internet connection and try again.", true); }
   return false;
 }
 sendButton();
+// What this week looked like when it went to the Sheet. Next week it is cleared only if nothing was typed since.
+const snapshot = () => JSON.stringify(state.items.map(it => [it.id, it.qty, it.grams, it.added]));
+function markSent(){ state.sent = {date: $("fDate").value, snap: snapshot()}; delete state.sentDate; save(); }
 
 // ---------- start ----------
 state = load();
@@ -1172,19 +1177,26 @@ render();
 // Uses the newest Stock tab before the count date, so edits made in the Sheet show up here.
 const SHEET_COL = {can:"D", bottle:"E", box:"F", bag:"G", grams:"H", piece:"I", "box+g":"F", "bag+g":"G"};
 // force = the "Update last week" button: always use the Sheet, and say what happened.
+let lastWeekSeq = 0;
 async function loadLastWeek(force){
   force = force === true;
+  const seq = ++lastWeekSeq, date = $("fDate").value;
   const say = force ? setMsg : () => {};
   if (!SHEET_URL.startsWith("https://")) return say("The Google Sheet link isn't set up yet.", true);
   if (!$("fDate").value) return say("Pick the count date first.", true);
   const btn = $("lastWeekBtn");
   if (force) { btn.disabled = true; btn.textContent = "Updating..."; setMsg("Getting last week from the Google Sheet..."); }
   try {
-    const res = await fetch(`${SHEET_URL}?before=${encodeURIComponent($("fDate").value)}`);
-    const r = await res.json();
-    if (!r.ok) return say(`Couldn't update last week: ${r.error || "the Sheet gave an error."}`, true);
+    const res = await fetch(`${SHEET_URL}?before=${encodeURIComponent(date)}`);
+    let r;
+    try { r = await res.json(); }
+    catch (e) { return say("The Google Sheet sent back a page instead of data. In Apps Script, check the web app is deployed with access \"Anyone\".", true); }
+    if (seq !== lastWeekSeq || date !== $("fDate").value) return;   // a newer request (or another date) took over
+    if (!r || !r.ok) return say(`Couldn't update last week: ${r.error || "the Sheet gave an error."}`, true);
     if (!("tab" in r)) return say("The Google Sheet script can't send last week yet. Paste apps-script/doGet.gs into the Apps Script and deploy a new version.", true);
-    if (!r.tab) return say(`No "Stock" tab before ${$("fDate").value.split("-").reverse().join("/")} in the Sheet.`, true);
+    if (!r.tab) return say(`No "Stock" tab before ${date.split("-").reverse().join("/")} in the Sheet.`, true);
+    if (!r.items || typeof r.items !== "object") return say("The Google Sheet reply has no items. Check apps-script/doGet.gs is the deployed version.", true);
+    r.packs = r.packs || {};
     // Automatic load: only use the Sheet if it is as new as (or newer than) what this phone already has.
     if (!force && state.lastDate && String(r.date).slice(0, 10) < String(state.lastDate).slice(0, 10)) return;
     let n = 0;
@@ -1204,12 +1216,25 @@ async function loadLastWeek(force){
       n++;
     }
     if (!n) return say(`The tab "${r.tab}" has none of these items, so last week wasn't changed.`, true);
-    state.lastDate = String(r.date).slice(0, 10); save(); render();
+    state.lastDate = String(r.date).slice(0, 10);
+    // The tab is the count this phone sent: those numbers are now last week, so empty this week for the new count,
+    // but only if nothing was typed after sending (never wipe a new count).
+    let rolled = false, kept = false;
+    if (state.sent && state.sent.date === state.lastDate && date > state.sent.date) {
+      if (state.sent.snap === snapshot()) { for (const it of state.items) it.qty = it.grams = it.added = null; rolled = true; }
+      else kept = true;
+      state.sent = null;
+    }
+    const focusId = document.activeElement && document.activeElement.id;
+    save(); render();
+    if (focusId && $(focusId)) $(focusId).focus({preventScroll: true});
     const notIn = state.items.filter(it => !(it.name in r.items)).map(it => it.name);
-    setMsg(`Last week ${force ? "updated" : "loaded"} from the Sheet (${r.tab}): ${n} items.` + (notIn.length ? ` Not in that tab, so unchanged: ${notIn.join(", ")}.` : ""));
+    setMsg(`Last week ${force ? "updated" : "loaded"} from the Sheet (${r.tab}): ${n} ${n === 1 ? "item" : "items"}.`
+      + (rolled ? " This week is cleared for the new count." : kept ? " This week already has new numbers, so they were kept." : "")
+      + (notIn.length ? ` Not in that tab, so unchanged: ${notIn.join(", ")}.` : ""));
     if (force) { const t = $("toast"); if (t && t.show) t.show("Last week updated!"); }
   } catch (e) { say("Couldn't reach the Google Sheet. Check the internet connection and try again.", true); /* offline: keep what this phone has */ }
-  finally { if (force) { btn.disabled = false; btn.textContent = "Update last week"; } }
+  finally { if (force && seq === lastWeekSeq) { btn.disabled = false; btn.textContent = "Update last week"; } }
 }
 loadLastWeek();
 $("fDate").addEventListener("change", () => loadLastWeek());
