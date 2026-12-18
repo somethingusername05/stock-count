@@ -1175,6 +1175,8 @@ render();
 
 // ---------- Last week from BV Stock_Count_Owner ----------
 // Uses the newest Stock tab before the count date, so edits made in the Sheet show up here.
+// Last week comes from its own small web app (apps-script/doGet.gs, deployed from BV Stock_Count_Owner).
+const LAST_WEEK_URL = "https://script.google.com/macros/s/AKfycby1eAUbK_4UZD1NZhZxtF5CXPgL8qLchhcwo85YMChzyAjisLxsjSR_EZIwya0lBwxA/exec";
 const SHEET_COL = {can:"D", bottle:"E", box:"F", bag:"G", grams:"H", piece:"I", "box+g":"F", "bag+g":"G"};
 // force = the "Update last week" button: always use the Sheet, and say what happened.
 let lastWeekSeq = 0;
@@ -1182,12 +1184,12 @@ async function loadLastWeek(force){
   force = force === true;
   const seq = ++lastWeekSeq, date = $("fDate").value;
   const say = force ? setMsg : () => {};
-  if (!SHEET_URL.startsWith("https://")) return say("The Google Sheet link isn't set up yet.", true);
+  if (!LAST_WEEK_URL.startsWith("https://")) return say("The Google Sheet link isn't set up yet.", true);
   if (!$("fDate").value) return say("Pick the count date first.", true);
   const btn = $("lastWeekBtn");
   if (force) { btn.disabled = true; btn.textContent = "Updating..."; setMsg("Getting last week from the Google Sheet..."); }
   try {
-    const res = await fetch(`${SHEET_URL}?before=${encodeURIComponent(date)}`);
+    const res = await fetch(`${LAST_WEEK_URL}?before=${encodeURIComponent(date)}`);
     let r;
     try { r = await res.json(); }
     catch (e) { return say("The Google Sheet sent back a page instead of data. In Apps Script, check the web app is deployed with access \"Anyone\".", true); }
