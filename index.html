@@ -857,7 +857,9 @@ const KEY = "stockcount.v1";
 // Bột Sữa Dừa 461.4 read as grams. Nước Dừa is no longer counted.
 const SEED_DATE = "2026-11-15";
 const SEED_VERSION = 3;
-const REMOVED = ["Nước Dừa"]; // items no longer counted, removed from every phone // raise this whenever SEED is corrected, so phones pick up the fix
+const REMOVED = ["Nước Dừa"]; // items no longer counted, removed from every phone
+// items that became several: old name -> new names (counted as in the Sheet since 06/12/2026)
+const SPLIT = {"Cacao": ["Cacao hộp", "Cacao bịch"]};
 const SEED = [
  ["Diet Coke","SOFT DRINKS","can",0,40],["Coke Zero","SOFT DRINKS","can",0,45],["Coke Classic","SOFT DRINKS","can",0,26],
  ["Sprite","SOFT DRINKS","can",0,31],["Solo","SOFT DRINKS","can",0,47],["Sparkling Water","SOFT DRINKS","bottle",0,16],
@@ -870,7 +872,7 @@ const SEED = [
  ["Cozy Trà Hương Nhài","COZY TEA","box+g",50,9,38],["Cozy Ô Long","COZY TEA","box+g",50,2,260.3],["Cozy Trà Vải","COZY TEA","box",0,2],
  ["Trà Xanh Lài","LOOSE TEA","grams",0,177.6],["Hồng Trà Túi Lọc","LOOSE TEA","grams",0,952.7],["Oolong Tea","LOOSE TEA","grams",0,546],
  ["Trà Hoa Cúc","LOOSE TEA","grams",0,319.3],["Mint","LOOSE TEA","grams",0,441],
- ["Matcha","POWDERS","bag+g",200,0,404.1],["Cacao","POWDERS","bag+g",200,1,643.1],["Bột Sữa Dừa","POWDERS","bag+g",500,0,461.4],
+ ["Matcha","POWDERS","bag+g",200,0,404.1],["Cacao hộp","POWDERS","grams",0,null],["Cacao bịch","POWDERS","bag+g",200,null,null],["Bột Sữa Dừa","POWDERS","bag+g",500,0,461.4],
  ["Bột Sữa Khoai Môn","POWDERS","bag+g",500,1,0],["Bột Frappe","POWDERS","bag+g",500,1,207.3],["Bột Hoa Anh Đào","POWDERS","bag+g",500,1,0],
  ["Cafe Mixed","COFFEE","grams",0,1439.5],["Cà Phê Muối","COFFEE","grams",0,267],["Cafe Nâu","COFFEE","bag",0,5],["Cafe Bạc","COFFEE","bag",0,5],
  ["Thạch Dừa","TOPPINGS","box",0,2],["Thạch Xanh","TOPPINGS","box",0,2],["Thạch Đen","TOPPINGS","box",0,1],["Hạt Đác","TOPPINGS","box",0,1],
@@ -896,6 +898,18 @@ function load(){
       const had = s.items.length;
       s.items = s.items.filter(it => it && typeof it.name === "string" && typeof it.cat === "string" && TERMS[it.term] && !REMOVED.includes(it.name));
       if (had && !s.items.length) return seedState();   // saved list was unreadable
+      // Split items: swap the old item for the new ones (unless this phone already has them).
+      for (const [old, names] of Object.entries(SPLIT)) {
+        const at = s.items.findIndex(it => it.name === old); if (at === -1) continue;
+        const was = s.items[at], fresh = seedState().items;
+        const add = names.filter(n => !s.items.some(it => it.name === n)).map((n, k) => {
+          const it = {...fresh.find(f => f.name === n), id: `s${Date.now()}${k}`};
+          if (it.term === was.term) { it.qty = was.qty; it.grams = was.grams; it.added = was.added; it.pack = was.pack || it.pack; }   // keep a count already typed
+          return it;
+        });
+        s.items.splice(at, 1, ...add);
+        localStorage.setItem(KEY, JSON.stringify(s));
+      }
       if (s.sentDate) { delete s.sentDate; }   // old format from before the snapshot
       // Saved data from before the 15/11 count: update Last week, keep this week's entries.
       const SEED_KEY = SEED_DATE + "#" + SEED_VERSION;
