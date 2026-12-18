@@ -23,7 +23,7 @@ sakuga-toast{position:fixed;left:16px;bottom:24px;z-index:50}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;font-weight:500;letter-spacing:.01em;
   padding:28px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}
-.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
 header{position:relative;display:flex;align-items:center;gap:16px;padding:6px 4px}
 .mascot{flex:none;width:72px;height:72px}
 h1{margin:0;font-size:30px;font-weight:700;letter-spacing:.16em;text-transform:lowercase}
@@ -77,9 +77,43 @@ details.add summary::before{content:"+";display:grid;place-items:center;width:26
 details.add[open] summary::before{content:"–"}
 .addgrid{display:grid;grid-template-columns:2fr 1.3fr 1.2fr 1fr auto;gap:12px;align-items:end;margin-top:16px}
 .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-@media (max-width:760px){
-  h1{font-size:24px}
-  .mascot{width:56px;height:56px}
+/* Not-counted list: a small column that stays on the right while you scroll; a pop-up only on phones */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:start}
+.main{display:flex;flex-direction:column;gap:18px;min-width:0;container:main/inline-size}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--tile);border-radius:18px;padding-bottom:6px;font-size:12px}
+.side h2{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;margin:0;padding:7px 12px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--paper)}
+.side h2 .num{margin-left:auto;background:var(--blush);border:1.5px solid var(--outline);border-radius:999px;padding:0 7px;font-size:11px}
+.side h2 .num.zero{background:var(--tan)}
+.mcat{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:7px 12px 1px}
+.mitem{display:block;width:100%;text-align:left;background:none;border:0;box-shadow:none;border-radius:8px;padding:2px 12px;font-size:12.5px;font-weight:600;letter-spacing:.01em;line-height:1.35;text-transform:none;color:var(--fg)}
+.mitem:hover{background:var(--paper)}
+.mitem:active{transform:none;box-shadow:none}
+.mdone{padding:10px 12px;color:var(--muted);font-weight:600}
+.row.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%,35%{background:var(--blush)}100%{background:transparent}}
+.mfab{display:none}
+@media (max-width:599px){
+  body{padding-bottom:96px} /* room so the pill never covers the last row */
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side{display:none;position:fixed;left:12px;right:12px;top:auto;bottom:78px;max-height:60vh;z-index:40;background:var(--bg);border:2px solid var(--outline);box-shadow:0 4px 0 var(--outline)}
+  .side.open{display:block}
+  .mfab{display:block;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:41;background:var(--blush)}
+}
+@media (prefers-reduced-motion:reduce){.row.flash{animation:none;outline:3px solid var(--blush)}}
+/* medium width: two short lines per item (name · last week · used / added · this week) */
+@container main (min-width:440px) and (max-width:740px){
+  .thead{display:none}
+  .row{grid-template-columns:auto minmax(0,1fr) auto auto 24px;grid-template-areas:"name name last used del" "add box box box .";row-gap:6px;column-gap:12px;padding:8px 18px}
+  .row .name{grid-area:name}.row .last{grid-area:last;text-align:right}.row .addc{grid-area:add}.row .box:not(.addc){grid-area:box}.row .used{grid-area:used}.row .del{grid-area:del}
+  .row .name .term{display:inline;margin-left:6px}
+  .box input{width:64px;padding:5px 8px}
+  .addc::before{content:"added";font-size:11px;color:var(--muted);letter-spacing:.1em}
+  .row .box:not(.addc)::before{content:"this week";font-size:11px;color:var(--muted);letter-spacing:.1em}
+  .addgrid{grid-template-columns:1fr 1fr}
+  .cat h2{padding:10px 18px}
+}
+/* narrow: fully stacked */
+@container main (max-width:439px){
   .thead{display:none}
   .row{grid-template-columns:1fr auto;grid-template-areas:"name del" "last last" "add add" "box box" "used used";row-gap:8px;padding:12px 18px}
   .row .name{grid-area:name}.row .last{grid-area:last}.row .addc{grid-area:add}.row .box:not(.addc){grid-area:box}.row .used{grid-area:used;justify-self:start}.row .del{grid-area:del}
@@ -88,8 +122,11 @@ details.add[open] summary::before{content:"–"}
   .row .box:not(.addc)::before{content:"this week";font-size:12px;color:var(--muted);width:76px;letter-spacing:.1em}
   .addgrid{grid-template-columns:1fr 1fr}
   .row .used:empty{display:none}
-  .row{grid-template-areas:"name del" "last last" "add add" "box box" "used used"}
   .cat h2{padding:13px 18px}
+}
+@media (max-width:760px){
+  h1{font-size:24px}
+  .mascot{width:56px;height:56px}
 }
 </style>
 
@@ -120,12 +157,15 @@ details.add[open] summary::before{content:"–"}
     <label>Count date<input type="date" id="fDate"></label>
     <span class="confirm" id="sendBox"></span>
     <span class="spacer"></span>
+    <button class="ghost" id="lastWeekBtn" type="button">Update last week</button>
     <span class="confirm" id="newWeek">
       <button class="ghost" id="newWeekBtn" type="button">Start new week</button>
     </span>
   </div>
   <div class="msg" id="msg" role="status"></div>
 
+  <div class="layout">
+  <div class="main">
   <div id="list"></div>
   <sakuga-toast id="toast" duration="3"></sakuga-toast>
 
@@ -140,6 +180,13 @@ details.add[open] summary::before{content:"–"}
       <label id="aNewCatWrap" hidden>New category name<input id="aNewCat" maxlength="30" placeholder="e.g. SYRUPS"></label>
     </form>
   </details>
+  </div>
+  <aside class="side" id="missing" aria-label="Items not counted yet">
+    <h2>Not counted <span class="num" id="missN">0</span></h2>
+    <div id="missList"></div>
+  </aside>
+  </div>
+  <button class="mfab" id="missFab" type="button" aria-controls="missing" aria-expanded="false">Not counted · <span id="fabN">0</span></button>
 </div>
 
 <script>
@@ -952,7 +999,7 @@ function render(){
       del.setAttribute("aria-label", "Remove " + it.name);
       del.onclick = () => askRemove(it, row, del);
       row.append(name, last, addc, box, u, del); sec.append(row);
-      rowEls[it.id] = {last, u};
+      rowEls[it.id] = {row, last, u};
       refreshRow(it);
     }
     list.append(sec);
@@ -969,7 +1016,37 @@ function refreshRow(it){
 function refreshCount(){
   $("counted").textContent = state.items.filter(counted).length;
   $("total").textContent = state.items.length;
+  refreshMissing();
 }
+
+// ---------- not-counted panel ----------
+// Lists every item with nothing in "This week", by category. Tap one to jump to its row.
+function refreshMissing(){
+  const miss = state.items.filter(it => !counted(it));
+  $("missN").textContent = $("fabN").textContent = miss.length;
+  $("missN").classList.toggle("zero", !miss.length);
+  const box = $("missList"); box.innerHTML = "";
+  if (!miss.length) { const d = document.createElement("div"); d.className = "mdone"; d.textContent = "Everything is counted ✓"; box.append(d); return; }
+  for (const cat of categories()) {
+    const items = miss.filter(i => i.cat === cat); if (!items.length) continue;
+    const h = document.createElement("div"); h.className = "mcat"; h.textContent = `${cat} · ${items.length}`; box.append(h);
+    for (const it of items) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "mitem"; b.textContent = it.name;
+      b.addEventListener("click", () => goToItem(it)); box.append(b);
+    }
+  }
+}
+function setMissingOpen(open){ $("missing").classList.toggle("open", open); $("missFab").setAttribute("aria-expanded", String(open)); }
+function goToItem(it){
+  const e = rowEls[it.id]; if (!e || !e.row.isConnected) return;
+  setMissingOpen(false);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  e.row.scrollIntoView({behavior: calm ? "auto" : "smooth", block: "center"});
+  const inp = e.row.querySelector(".box:not(.addc) input"); if (inp) inp.focus({preventScroll: true});
+  e.row.classList.remove("flash"); void e.row.offsetWidth; e.row.classList.add("flash");
+}
+$("missFab").addEventListener("click", () => setMissingOpen(!$("missing").classList.contains("open")));
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") setMissingOpen(false); });
 function askRemove(it, row, del){
   const c = document.createElement("span"); c.className = "confirm";
   const yes = document.createElement("button"); yes.className = "danger"; yes.type = "button"; yes.textContent = "Remove";
@@ -1094,14 +1171,22 @@ render();
 // ---------- Last week from BV Stock_Count_Owner ----------
 // Uses the newest Stock tab before the count date, so edits made in the Sheet show up here.
 const SHEET_COL = {can:"D", bottle:"E", box:"F", bag:"G", grams:"H", piece:"I", "box+g":"F", "bag+g":"G"};
-async function loadLastWeek(){
-  if (!SHEET_URL.startsWith("https://") || !$("fDate").value) return;
+// force = the "Update last week" button: always use the Sheet, and say what happened.
+async function loadLastWeek(force){
+  force = force === true;
+  const say = force ? setMsg : () => {};
+  if (!SHEET_URL.startsWith("https://")) return say("The Google Sheet link isn't set up yet.", true);
+  if (!$("fDate").value) return say("Pick the count date first.", true);
+  const btn = $("lastWeekBtn");
+  if (force) { btn.disabled = true; btn.textContent = "Updating..."; setMsg("Getting last week from the Google Sheet..."); }
   try {
     const res = await fetch(`${SHEET_URL}?before=${encodeURIComponent($("fDate").value)}`);
     const r = await res.json();
-    if (!r.ok || !r.tab) return;
-    // Only use the Sheet if it is as new as (or newer than) what this phone already has.
-    if (state.lastDate && String(r.date).slice(0, 10) < String(state.lastDate).slice(0, 10)) return;
+    if (!r.ok) return say(`Couldn't update last week: ${r.error || "the Sheet gave an error."}`, true);
+    if (!("tab" in r)) return say("The Google Sheet script can't send last week yet. Paste apps-script/doGet.gs into the Apps Script and deploy a new version.", true);
+    if (!r.tab) return say(`No "Stock" tab before ${$("fDate").value.split("-").reverse().join("/")} in the Sheet.`, true);
+    // Automatic load: only use the Sheet if it is as new as (or newer than) what this phone already has.
+    if (!force && state.lastDate && String(r.date).slice(0, 10) < String(state.lastDate).slice(0, 10)) return;
     let n = 0;
     for (const it of state.items) {
       if (!(it.name in r.items)) continue;
@@ -1118,13 +1203,17 @@ async function loadLastWeek(){
       }
       n++;
     }
-    if (!n) return;
+    if (!n) return say(`The tab "${r.tab}" has none of these items, so last week wasn't changed.`, true);
     state.lastDate = String(r.date).slice(0, 10); save(); render();
-    setMsg(`Last week loaded from the Sheet (${r.tab}).`);
-  } catch (e) { /* offline: keep what this phone has */ }
+    const notIn = state.items.filter(it => !(it.name in r.items)).map(it => it.name);
+    setMsg(`Last week ${force ? "updated" : "loaded"} from the Sheet (${r.tab}): ${n} items.` + (notIn.length ? ` Not in that tab, so unchanged: ${notIn.join(", ")}.` : ""));
+    if (force) { const t = $("toast"); if (t && t.show) t.show("Last week updated!"); }
+  } catch (e) { say("Couldn't reach the Google Sheet. Check the internet connection and try again.", true); /* offline: keep what this phone has */ }
+  finally { if (force) { btn.disabled = false; btn.textContent = "Update last week"; } }
 }
 loadLastWeek();
-$("fDate").addEventListener("change", loadLastWeek);
+$("fDate").addEventListener("change", () => loadLastWeek());
+$("lastWeekBtn").addEventListener("click", () => loadLastWeek(true));
 </script>
 </body>
 </html>
